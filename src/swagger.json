@@ -8757,19 +8757,6 @@
         }
       }
     },
-    "/unhealthy": {
-      "get": {
-        "tags": [
-          "Misc"
-        ],
-        "description": "This endpoint is used to force the API into an unhealthy state. It can be useful for testing error handling or simulating service disruptions.",
-        "responses": {
-          "default": {
-            "description": ""
-          }
-        }
-      }
-    },
     "/metrics": {
       "get": {
         "tags": [
