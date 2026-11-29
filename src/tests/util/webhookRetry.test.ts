@@ -99,3 +99,32 @@ it('permits the exact global destination or an explicitly allowed session URL', 
   await callWebHook(client, req as any, 'onmessage', {});
   expect(post).toHaveBeenCalledTimes(2);
 });
+
+it('sends the qrToken as an x-qr-token header and keeps it in the URL by default', async () => {
+  const { client, req } = setup();
+  post.mockResolvedValue({});
+  client.config.webhook = 'https://receiver.test/hook?qrToken=secret';
+  await callWebHook(client, req as any, 'onmessage', {});
+  expect(post.mock.calls[0][0]).toBe(
+    'https://receiver.test/hook?qrToken=secret'
+  );
+  expect(post.mock.calls[0][2]).toEqual({
+    headers: { 'x-qr-token': 'secret' },
+  });
+});
+
+it('drops the qrToken from the URL when QR_TOKEN_IN_URL=false', async () => {
+  const { client, req } = setup();
+  post.mockResolvedValue({});
+  client.config.webhook = 'https://receiver.test/hook?qrToken=secret&a=1';
+  process.env.QR_TOKEN_IN_URL = 'false';
+  try {
+    await callWebHook(client, req as any, 'onmessage', {});
+  } finally {
+    delete process.env.QR_TOKEN_IN_URL;
+  }
+  expect(post.mock.calls[0][0]).toBe('https://receiver.test/hook?a=1');
+  expect(post.mock.calls[0][2]).toEqual({
+    headers: { 'x-qr-token': 'secret' },
+  });
+});
