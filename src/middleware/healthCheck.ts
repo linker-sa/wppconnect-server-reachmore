@@ -35,14 +35,3 @@ export async function healthz(req: Request, res: Response) {
     res.status(503).send();
   }
 }
-
-export async function unhealthy(req: Request, res: Response) {
-  /**
-     #swagger.tags = ["Misc"]
-     #swagger.autoBody=false
-     #swagger.description = 'This endpoint is used to force the API into an unhealthy state. It can be useful for testing error handling or simulating service disruptions.'
-     }
-   */
-  res.status(503).send();
-  process.exit();
-}

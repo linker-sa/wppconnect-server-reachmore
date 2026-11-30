@@ -37,6 +37,7 @@ import * as prometheusRegister from '../middleware/instrumentation';
 import statusConnection from '../middleware/statusConnection';
 import swaggerDocument from '../swagger.json';
 import { rememberApiSend } from '../util/apiSendRegistry';
+import { requestHasSecret } from '../util/secret';
 
 const upload = multer(uploadConfig as any) as any;
 const routes: Router = Router();
@@ -964,15 +965,24 @@ routes.post(
 routes.post('/api/:session/chatwoot', DeviceController.chatWoot);
 
 // Api Doc
-routes.use('/api-docs', swaggerUi.serve as any);
-routes.get('/api-docs', swaggerUi.setup(swaggerDocument) as any);
+// Off unless API_DOCS_ENABLED=true: the spec lists every admin route.
+if (process.env.API_DOCS_ENABLED === 'true') {
+  routes.use('/api-docs', swaggerUi.serve as any);
+  routes.get('/api-docs', swaggerUi.setup(swaggerDocument) as any);
+}
 
 //k8s
 routes.get('/healthz', HealthCheck.healthz);
-routes.get('/unhealthy', HealthCheck.unhealthy);
 
 //Metrics Prometheus
 
-routes.get('/metrics', prometheusRegister.metrics);
+routes.get(
+  '/metrics',
+  (req, res, next) =>
+    requestHasSecret(req, req.serverOptions.secretKey!)
+      ? next()
+      : res.status(401).json({ message: 'Unauthorized' }),
+  prometheusRegister.metrics
+);
 
 export default routes;
