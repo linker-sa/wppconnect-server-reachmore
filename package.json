@@ -37,7 +37,7 @@
   "packageManager": "yarn@4.14.1",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1156.0",
-    "@wppconnect-team/wppconnect": "^2.4.6",
+    "@wppconnect-team/wppconnect": "^2.4.8",
     "archiver": "^7.0.1",
     "axios": "^1.20.0",
     "bcrypt": "^6.0.0",
@@ -160,7 +160,7 @@
     "tar": "7.5.22",
     "tmp@npm:^0.0.33": "0.2.7",
     "undici@npm:6.23.0": "6.28.0",
-    "ws@npm:~8.17.1": "8.21.3"
+    "ws": "8.23.0"
   },
   "peerDependencies": {
     "crypto-js": "^4.2.0",
