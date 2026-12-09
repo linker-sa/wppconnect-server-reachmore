@@ -148,6 +148,24 @@ export function groupNameToArray(group: any) {
  * @param {Request} req Express request, used for its logger.
  * @return {Promise<boolean>} True when the webhook was accepted.
  */
+// The backend registers its QR webhook as ...?qrToken=<secret>. Send it as a
+// header too; QR_TOKEN_IN_URL=false drops it from the URL once the backend reads the header.
+function withQrHeader(webhook: any): {
+  url: any;
+  headers?: Record<string, string>;
+} {
+  try {
+    const url = new URL(webhook);
+    const token = url.searchParams.get('qrToken');
+    if (!token) return { url: webhook };
+    if (process.env.QR_TOKEN_IN_URL === 'false')
+      url.searchParams.delete('qrToken');
+    return { url: url.toString(), headers: { 'x-qr-token': token } };
+  } catch {
+    return { url: webhook };
+  }
+}
+
 export async function postWebhookWithRetry(
   webhook: any,
   data: any,
@@ -159,7 +177,8 @@ export async function postWebhookWithRetry(
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      await api.post(webhook, data);
+      const { url, headers } = withQrHeader(webhook);
+      await api.post(url, data, headers ? { headers } : undefined);
       if (attempt > 1)
         req.logger.info(
           `Webhook delivered on attempt ${attempt} (event=${event} session=${session}).`

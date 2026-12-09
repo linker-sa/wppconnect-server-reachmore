@@ -18,6 +18,7 @@ import { defaultLogger } from '@wppconnect-team/wppconnect';
 import cors from 'cors';
 import express, { Express, NextFunction, Router } from 'express';
 import boolParser from 'express-query-boolean';
+import rateLimit from 'express-rate-limit';
 import { createServer } from 'http';
 import mergeDeep from 'merge-deep';
 import process from 'process';
@@ -73,7 +74,31 @@ export function initServer(serverOptions: Partial<ServerOptions>): {
   const app = express();
   const PORT = process.env.PORT || serverOptions.port;
 
-  app.use(cors());
+  app.disable('x-powered-by');
+  // Railway terminates TLS in front of us; without this every client shares one rate-limit bucket.
+  app.set('trust proxy', 1);
+  // Our backend calls this server-to-server. Browsers get CORS only for listed origins.
+  const corsOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
+  // Count only auth failures, so a brute-forcer is cut off but normal traffic is not.
+  app.use(
+    rateLimit({
+      windowMs: 60_000,
+      limit: 100,
+      standardHeaders: 'draft-7',
+      legacyHeaders: false,
+      requestWasSuccessful: (_req, res) =>
+        res.statusCode !== 401 && res.statusCode !== 403,
+      skipSuccessfulRequests: true,
+      handler: (_req, res) =>
+        res
+          .status(429)
+          .json({ message: 'Too many requests. Try again later.' }),
+    })
+  );
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
   app.use(boolParser());
@@ -118,9 +143,7 @@ export function initServer(serverOptions: Partial<ServerOptions>): {
   createFolders();
   const http = createServer(app);
   const io = new Socket(http, {
-    cors: {
-      origin: '*',
-    },
+    cors: { origin: corsOrigins },
   });
 
   installManagerSocket(io, serverOptions.secretKey!);
@@ -135,7 +158,9 @@ export function initServer(serverOptions: Partial<ServerOptions>): {
   http.listen(PORT, () => {
     logger.info(`Server is running on port: ${PORT}`);
     logger.info(
-      `\x1b[31m Visit ${serverOptions.host}:${PORT}/api-docs for Swagger docs`
+      `Swagger docs ${
+        process.env.API_DOCS_ENABLED === 'true' ? 'on' : 'off'
+      } (API_DOCS_ENABLED)`
     );
     logger.info(`WPPConnect-Server version: ${version}`);
 
