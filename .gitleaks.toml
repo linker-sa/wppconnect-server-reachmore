@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Smoke tests that call a local container with a throwaway key"
+targetRules = ["curl-auth-header"]
+regexTarget = "line"
+regexes = ['''http://localhost:\d+/''']
+paths = ['''^\.github/workflows/''']
+condition = "AND"
